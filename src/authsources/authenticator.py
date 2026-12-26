@@ -13,8 +13,8 @@ class Authenticator(abc.ABC):
     @abc.abstractmethod
     def challenge(
             self, request: RequestProtocol, credentials: t.Any
-    ) -> User | None:
-        pass
+    ) -> tuple[str, User] | tuple[None, None]:
+        """The id of the source that knows these credentials, and the user."""
 
     @abc.abstractmethod
     def identify(

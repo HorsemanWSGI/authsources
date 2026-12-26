@@ -1,8 +1,8 @@
-from typing import TypedDict, Iterable
+from typing import TypedDict, Iterable, Iterator
+from authsources import protocols
 from authsources.source import Source
 from authsources.identity import User, UserID
 from authsources.source import SourceAction
-from authsources.protocols import Challenge, Getter, Search
 from authsources.json import JSONSchema
 
 
@@ -17,9 +17,7 @@ class DictUser(User):
         self.data = data
 
 
-class Fetch(SourceAction):
-
-    __protocols__ = (Getter,)
+class Fetch(SourceAction, protocols.Fetch):
 
     schema = None
 
@@ -28,9 +26,7 @@ class Fetch(SourceAction):
             return self.source.usertype(id=uid, data=userdata)
 
 
-class Search(SourceAction):
-
-    __protocols__ = (Search,)
+class Search(SourceAction, protocols.Search):
 
     schema = JSONSchema({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -44,18 +40,41 @@ class Search(SourceAction):
         }
     })
 
+    def matches(self, uid: UserID, userdata: UserData, criterions: dict):
+        """Whether the user answers to all the criterions.
+
+        ``username`` is the id, and the others are in the data. A text is
+        searched anywhere in the value, in any case.
+        """
+        for name, wanted in criterions.items():
+            if name == "password":
+                return False  # It must not be guessed from here.
+            value = uid if name == "username" else userdata.get(name)
+            if isinstance(wanted, str) and value is not None:
+                if wanted.casefold() not in str(value).casefold():
+                    return False
+            elif value != wanted:
+                return False
+        return True
+
+    def find(self, criterions: dict) -> list[tuple[UserID, UserData]]:
+        return [
+            (uid, userdata) for uid, userdata in self.source.users.items()
+            if self.matches(uid, userdata, criterions)]
+
     def count(self, criterions: dict) -> int:
-        return len(self.source.users)
+        return len(self.find(criterions))
 
-    def search(self, criterions: dict, index: int = 0, limit: int = 10):
-        users = list(self.source.users.items())
-        for (username, userdata) in users[index:index+limit]:
-            yield self.source.usertype(id=username, data=userdata)
+    def search(
+            self, criterions: dict, index: int = 0, limit: int = 10
+    ) -> Iterator[User]:
+        found = self.find(criterions)[index:index+limit]
+        return (
+            self.source.usertype(id=uid, data=userdata)
+            for uid, userdata in found)
 
 
-class Login(SourceAction):
-
-    __protocols__ = (Challenge,)
+class Login(SourceAction, protocols.Challenge):
 
     schema = JSONSchema({
         "$schema": "https://json-schema.org/draft/2020-12/schema",

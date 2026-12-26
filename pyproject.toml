@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "authsources"
-version = "0.5"
+version = "0.6"
+readme = "README.md"
 authors = [
     {name = "Souheil Chelfouh", email = "trollfot@gmail.com"},
 ]
@@ -13,8 +14,6 @@ requires-python = ">=3.11"
 dependencies = [
   "frozendict",
   "jsonschema_rs",
-  "setuptools",
-  "wrapt",
 ]
 
 [project.optional-dependencies]

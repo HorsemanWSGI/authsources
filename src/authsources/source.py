@@ -6,11 +6,80 @@ from authsources.json import JSONSchema
 from collections.abc import Hashable, MutableSet
 
 
+T = t.TypeVar("T")
+
+
+class deferred(t.Generic[T]):
+    """A value of an action, computed from the bindings when it is first used::
+
+        class SQLAction(SourceAction):
+
+            @deferred
+            def sqlsession(self, bindings) -> Session:
+                return bindings["request"].get(Session)
+
+    A binding of the same name is used instead, if there is one:
+    ``source.bind(sqlsession=...)``. The action keeps the value.
+    """
+
+    def __init__(self, func: t.Callable[[t.Any, t.Mapping], T]):
+        self.func = func
+        self.name = func.__name__
+        self.__doc__ = func.__doc__
+
+    def __set_name__(self, owner: type, name: str):
+        self.name = name
+
+    @t.overload
+    def __get__(self, action: None, owner: type) -> t.Self: ...
+
+    @t.overload
+    def __get__(self, action: t.Any, owner: type) -> T: ...
+
+    def __get__(self, action, owner):
+        if action is None:
+            return self
+        bindings = action.source.bindings
+        if self.name in bindings:
+            value = bindings[self.name]
+        else:
+            value = self.func(action, bindings)
+        # There is no `__set__`: next time, this one is found first.
+        action.__dict__[self.name] = value
+        return value
+
+
+def find_protocols(action: type) -> t.Iterator[type]:
+    """The protocols of the bases of an action, in order."""
+    for base in action.__bases__:
+        if issubclass(base, SourceAction):
+            yield from getattr(base, "__protocols__", ())
+        else:
+            for cls in base.__mro__:
+                if t.Protocol in cls.__bases__:
+                    yield cls
+
+
 class SourceAction:
-    __protocols__: t.ClassVar[t.Iterable[type[t.Protocol]]]
+    """What a source can do. It inherits from the protocols that it answers to::
+
+        class Login(SourceAction, Challenge):
+
+            def challenge(self, credentials): ...
+
+    ``__protocols__`` is deduced from them, unless the class has its own.
+    """
+    __protocols__: t.ClassVar[t.Iterable[type]]
 
     source: 'Source'
-    schema: JSONSchema | None = None
+    schema: JSONSchema | deferred[JSONSchema] | None = None
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "__protocols__" not in cls.__dict__:
+            # Without any, the source refuses the action, as it has none.
+            if protocols := tuple(dict.fromkeys(find_protocols(cls))):
+                cls.__protocols__ = protocols
 
     def __init__(self, source: "Source"):
         self.source = source
