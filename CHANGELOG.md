@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6 (unreleased)
+## 0.6 (2026-12-27)
 
 The existing sources work without a change, but for the search of `DictSource`.
 
