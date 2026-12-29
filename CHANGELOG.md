@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7a1 (unreleased)
+
+The existing sources work without a change. It stays an alpha until
+[typed_toolset](https://github.com/WolfSGI/typed_toolset) 0.1 is released.
+
+- A `Source` is a `Toolset`, and a `SourceAction` a `Tool`: this is where
+  `deferred`, `bind` and the protocols are now. `deferred` can still be imported
+  from `authsources.source`.
+- `source.using(Action)` gives a copy of the source with another action.
+- An action can be restricted to a type of source, with `__toolset__`. Those of
+  `DictSource` are.
+- The bindings are read-only: `bind` again to add some.
+- A type checker knows that `source[Fetch]` is a `Fetch`.
+
+- `SourceAction.check`: tells whether an action would refuse its arguments,
+  before it is used. It refuses nothing by default.
+- `Refused`, in `authsources.errors`: the source refuses the data, with a message
+  for each field. `UserExists` inherits from it.
+
 ## 0.6 (2026-12-27)
 
 The existing sources work without a change, but for the search of `DictSource`.

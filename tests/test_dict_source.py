@@ -1,5 +1,6 @@
 import pytest
 from authsources import protocols
+from authsources.source import Source
 from authsources.sources.mapping import (
     DictSource, DictUser, Login, Search)
 
@@ -56,6 +57,12 @@ def test_dict_source_actions():
 
     action = source.get(protocols.Getter)
     assert action is None
+
+
+def test_actions_need_a_dict_source():
+    with pytest.raises(TypeError, match="Login is for DictSource, not Source"):
+        Source(
+            title="", description="", usertype=DictUser, actions=(Login,))
 
 
 @pytest.fixture

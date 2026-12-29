@@ -9,7 +9,20 @@ class SourceError(Exception):
     """Base class of the errors a source action may raise."""
 
 
-class UserExists(SourceError):
+class Refused(SourceError):
+    """The source refuses the data that an action received.
+
+    ``errors`` has a message for each field that is refused. ``message`` is
+    for the whole data, and is made of the others if it is not given.
+    """
+
+    def __init__(self, errors: dict[str, str], message: str | None = None):
+        self.errors = errors
+        self.message = message or " ".join(errors.values())
+        super().__init__(self.message)
+
+
+class UserExists(Refused):
     """The source refuses to create a user: it already exists.
 
     ``field`` names the conflicting property ("username" or "email"),
@@ -18,10 +31,10 @@ class UserExists(SourceError):
 
     def __init__(self, field: str | None = None, message: str | None = None):
         self.field = field
-        self.message = message or (
+        message = message or (
             f"A user with the same {field} already exists." if field
             else "The user already exists.")
-        super().__init__(self.message)
+        super().__init__({field: message} if field else {}, message)
 
 
 class MagicLinkError(SourceError):

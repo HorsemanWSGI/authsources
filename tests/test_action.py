@@ -63,3 +63,15 @@ def test_source_action_multi_protocols():
         action.something_else()
 
     assert list(source) == [MyProtocol, MyOtherProtocol]
+
+
+def test_check_refuses_nothing_by_default():
+    source = MySource(
+        title="test",
+        description="Test source",
+        usertype=MyUser,
+        actions=(MyTestSourceAction,)
+    )
+    action = source[MyProtocol]
+    assert action.check() is None
+    assert action.check("uid", {"name": "a"}, parent=None) is None

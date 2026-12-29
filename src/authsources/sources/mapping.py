@@ -17,7 +17,27 @@ class DictUser(User):
         self.data = data
 
 
-class Fetch(SourceAction, protocols.Fetch):
+class DictSource(Source):
+
+    def __init__(self, users: dict[str, UserData], *,
+                 title: str,
+                 description: str,
+                 usertype: type[DictUser] = DictUser,
+                 actions: Iterable[SourceAction] | None = None):
+        self.users = users
+        super().__init__(
+            title=title,
+            description=description,
+            usertype=usertype,
+            actions=actions,
+        )
+
+
+class DictAction(SourceAction):
+    __toolset__ = DictSource
+
+
+class Fetch(DictAction, protocols.Fetch):
 
     schema = None
 
@@ -26,7 +46,7 @@ class Fetch(SourceAction, protocols.Fetch):
             return self.source.usertype(id=uid, data=userdata)
 
 
-class Search(SourceAction, protocols.Search):
+class Search(DictAction, protocols.Search):
 
     schema = JSONSchema({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -74,7 +94,7 @@ class Search(SourceAction, protocols.Search):
             for uid, userdata in found)
 
 
-class Login(SourceAction, protocols.Challenge):
+class Login(DictAction, protocols.Challenge):
 
     schema = JSONSchema({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -101,19 +121,3 @@ class Login(SourceAction, protocols.Challenge):
             if userdata := self.source.users.get(username):
                 if userdata['password'] == password:
                     return self.source.usertype(id=username, data=userdata)
-
-
-class DictSource(Source):
-
-    def __init__(self, users: dict[str, UserData], *,
-                 title: str,
-                 description: str,
-                 usertype: type[DictUser] = DictUser,
-                 actions: Iterable[SourceAction] | None = None):
-        self.users = users
-        super().__init__(
-            title=title,
-            description=description,
-            usertype=usertype,
-            actions=actions,
-        )

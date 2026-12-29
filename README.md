@@ -73,6 +73,27 @@ If a method of the protocol is missing, Python refuses to create the action, and
 names the method. This happens when the action is used, not when the source is
 created.
 
+A source is a `Toolset` of
+[typed_toolset](https://github.com/WolfSGI/typed_toolset), and its actions are the
+tools. `using` replaces an action, or adds one, in a copy of the source:
+
+```python
+class AnyCaseLogin(Login):
+
+    def challenge(self, credentials):
+        name = credentials["username"].lower()
+        return super().challenge({**credentials, "username": name})
+
+
+other = source.using(AnyCaseLogin)
+assert other[Challenge].challenge({"username": "ANA", "password": "secret"})
+assert not login.challenge({"username": "ANA", "password": "secret"})
+```
+
+An action that needs a special source, such as one with an attribute `users`, can
+be restricted to it with `__toolset__ = DictSource`. Another source refuses it when
+it is created, with a `TypeError`.
+
 An action can also write its protocols by hand, with
 `__protocols__ = (Challenge,)`. It then doesn't have to inherit from them, but
 nothing checks its methods.
@@ -112,7 +133,7 @@ class Rename(Protocol):
 ```
 
 `authsources.errors` has the errors that an action raises whatever its backend,
-such as `UserExists`.
+such as `Refused`, and `UserExists` that inherits from it.
 
 ## Bindings and `deferred`
 
@@ -156,7 +177,7 @@ assert bound[Fetch].get("bob").id == "bob"
   ```
 - The function can't be `async`: its coroutine could only be awaited once.
 
-All the bindings are also in `self.source.bindings`.
+All the bindings are also in `self.source.bindings`. They are read-only.
 
 ## The schema of an action
 
@@ -204,6 +225,41 @@ application or the action has to call it.
 **An action that has a schema answers to only one protocol.** With `Create` and
 `Update` on the same class, nothing would tell which of them the schema is for:
 write two actions, that can share a base class.
+
+## Checking before acting
+
+A schema can't tell that a name is already taken: only the source knows. An action
+can answer with `check`, that takes the same arguments as its method. It raises
+`Refused`, with a message for each field, and a form can show them at their place:
+
+```python
+from authsources.errors import Refused
+
+
+class CheckedCreateHero(CreateHero):
+
+    def check(self, data):
+        if data["username"] in self.sqlsession:
+            raise Refused({"username": "This name is already taken."})
+
+
+users = Source(
+    title="SQL", description="", usertype=Hero, actions=(CheckedCreateHero,))
+create = users.bind(sqlsession={"admin": None})[Create]
+
+try:
+    create.check({"username": "admin", "group": "admin"})
+except Refused as refused:
+    assert refused.errors == {"username": "This name is already taken."}
+```
+
+For an `Update`, it is `check(uid, data)`. All the actions have a `check`, and it
+refuses nothing by default: the application can call it without knowing the source.
+
+- **It helps a form, and guarantees nothing.** The action doesn't call it, and can
+  still refuse: somebody may take the name in between. It can raise `Refused` too.
+- **An action that has a `check` answers to only one protocol**, as with a schema.
+- A `Challenge` should not have one: it would tell which accounts exist.
 
 ## `DictSource`
 
